@@ -291,7 +291,7 @@ body { font-family: var(--font-display); background: var(--bg); color: var(--tex
 </div>
 
 <script>
-const API = 'http://localhost:8080/query?format=json';
+const API = '/query?format=json';
 let selectedTable = null;
 let queryCount = 0;
 let queryTimeout = null;
@@ -307,19 +307,22 @@ async function sendSQL(sql) {
       body: sql,
       signal: controller.signal
     });
-    clearTimeout(timeoutId);
-
     const contentType = r.headers.get('content-type') || '';
-    if (contentType.includes('application/json')) {
-      return await r.json();
+    const payload = contentType.includes('application/json')
+      ? await r.json()
+      : { raw: await r.text(), status: 'ok' };
+    if (!r.ok) {
+      throw new Error('Database request failed (HTTP ' + r.status + ')' + (payload.raw ? ': ' + payload.raw : ''));
     }
-    return { raw: await r.text(), status: 'ok' };
+    return payload;
   } catch (e) {
-    clearTimeout(timeoutId);
     if (e.name === 'AbortError') {
       throw new Error('Query timed out after 30 seconds');
     }
-    throw new Error('Network error: Unable to connect to database server');
+    if (e.message && e.message.startsWith('Database request failed')) throw e;
+    throw new Error('Network error: Unable to connect to database server (' + e.message + ')');
+  } finally {
+    clearTimeout(timeoutId);
   }
 }
 
@@ -480,14 +483,17 @@ function renderResult(payload) {
 }
 
 async function refreshSidebar() {
+  const list = document.getElementById('tables-list');
   try {
-    const response = await fetch('/api/tables');
+    const response = await fetch('/query/tables');
+    if (!response.ok) {
+      throw new Error('Table list request failed (HTTP ' + response.status + ')');
+    }
     const lines = await response.json();
     document.getElementById('stat-tables').textContent = lines.length;
-    const list = document.getElementById('tables-list');
     if (!lines.length) {
       list.innerHTML = '<div style="padding:8px 16px;font-size:11px;color:var(--text3);font-family:var(--font-mono);">no tables yet</div>';
-      return;
+      return true;
     }
     list.innerHTML = lines.map(t => {
       const name = t;
@@ -497,8 +503,11 @@ async function refreshSidebar() {
         + name
         + '</div>';
     }).join('');
+    return true;
   } catch(e) {
     console.error('Failed to refresh sidebar:', e);
+    list.textContent = 'Unable to load tables: ' + e.message;
+    return false;
   }
 }
 
@@ -537,13 +546,21 @@ document.getElementById('sql-editor').addEventListener('keydown', e => {
 
 async function init() {
   try {
-    await sendSQL('SHOW TABLES');
+    const result = await sendSQL('SHOW TABLES');
+    if (result.status === 'error' || (result.raw && (result.raw.startsWith('Error:') || result.raw.startsWith('Invalid')))) {
+      throw new Error(result.error || result.raw || 'Initial database request failed');
+    }
+    if (!await refreshSidebar()) {
+      throw new Error('Failed to load tables from /query/tables');
+    }
     const pill = document.getElementById('conn-pill');
     pill.className = 'conn-pill';
-    document.getElementById('conn-text').textContent = 'localhost:8080';
-    await refreshSidebar();
+    document.getElementById('conn-text').textContent = 'connected';
   } catch(e) {
-    document.getElementById('conn-text').textContent = 'cannot connect';
+    const error = e.message || 'Unable to connect to database';
+    document.getElementById('conn-pill').className = 'conn-pill err';
+    document.getElementById('conn-text').textContent = 'Connection error: ' + error;
+    document.getElementById('tables-list').textContent = 'Unable to load tables: ' + error;
   }
 }
 
