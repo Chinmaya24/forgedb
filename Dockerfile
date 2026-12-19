@@ -1,7 +1,7 @@
 FROM gradle:8.14.4-jdk17 AS build
 WORKDIR /workspace
 COPY --chown=gradle:gradle . .
-RUN ./gradlew --no-daemon bootJar
+RUN chmod +x gradlew && ./gradlew --no-daemon bootJar
 
 FROM eclipse-temurin:17-jre
 WORKDIR /app
