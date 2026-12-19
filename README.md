@@ -120,6 +120,25 @@ The server starts on:
 - **Web UI:** `http://localhost:8080`
 - **Health Check:** `GET /hello` → `MiniDB running`
 
+### Deploy to Railway with Docker
+
+Railway can build the included `Dockerfile` directly from the connected GitHub repository. The image listens on Railway's assigned `PORT` (falling back to `8080`) and stores database files under `/app/data`.
+
+1. Create a Railway project and deploy this GitHub repository using the Dockerfile builder.
+2. Add a Railway volume to the service and mount it at `/app/data`.
+3. Optionally set `FORGEDB_DATA_DIR=/app/data`; this is already the Docker image default.
+4. Configure the Railway health-check path as `/hello`.
+5. Keep the service to one replica: ForgeDB persists to local JSON files and is not designed for multi-instance shared writes.
+
+To build and run the same image locally:
+
+```powershell
+docker build -t forgedb .
+docker run --rm -p 8080:8080 -v forgedb-data:/app/data forgedb
+```
+
+For local runs outside Docker, the storage directory defaults to `data/`. Set `FORGEDB_DATA_DIR` to use a different directory.
+
 ## Query API
 
 Execute SQL by calling the `/query` endpoint:
@@ -368,7 +387,7 @@ Open `http://localhost:8080` to access the interactive query editor.
 
 ## Persistence
 
-Data is stored locally in the `data/` directory:
+Data is stored in the `data/` directory by default, or in the directory configured with `FORGEDB_DATA_DIR`:
 
 ```
 data/
@@ -379,7 +398,7 @@ data/
     └── meta.json         # Index metadata and statistics
 ```
 
-B-Tree data and transaction logs are also persisted by the storage layer.
+B-Tree snapshots are stored under `btree/`. Index metadata is stored under `indexes/`. Transaction undo entries are held in memory; the application does not currently persist a transaction log.
 
 **Durability Guarantee:** All core persistence writes use atomic strategy (.tmp file write + atomic move) to prevent corruption on crash.
 

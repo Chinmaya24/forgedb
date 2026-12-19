@@ -1,6 +1,7 @@
 package com.minidb.minidb.engine;
 
 import com.minidb.minidb.btree.BTree;
+import com.minidb.minidb.storage.DatabasePaths;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.*;
@@ -11,7 +12,6 @@ import java.util.*;
 
 public class IndexManager {
 
-    private static final String INDEX_DIR = "data/indexes/";
     private static final ObjectMapper mapper = new ObjectMapper();
 
     // tableName -> columnName -> BTree index
@@ -21,7 +21,6 @@ public class IndexManager {
     private boolean autoPersistMeta = true;
 
     public IndexManager() {
-        new File(INDEX_DIR).mkdirs();
         loadMeta();
     }
 
@@ -115,7 +114,7 @@ public class IndexManager {
 
     private void saveMeta() {
         try {
-            writeAtomic(INDEX_DIR + "meta.json", indexMeta);
+            writeAtomic(DatabasePaths.resolve("indexes", "meta.json"), indexMeta);
         } catch (IOException e) {
             System.out.println("Index meta save error: " + e.getMessage());
         }
@@ -123,7 +122,7 @@ public class IndexManager {
 
     private void loadMeta() {
         try {
-            File f = new File(INDEX_DIR + "meta.json");
+            File f = DatabasePaths.resolve("indexes", "meta.json").toFile();
             if (!f.exists()) return;
             indexMeta = mapper.readValue(f,
                 new TypeReference<Map<String, List<String>>>() {});
@@ -156,11 +155,10 @@ public class IndexManager {
         autoPersistMeta = previousPersist;
     }
 
-    private void writeAtomic(String targetPath, Object value) throws IOException {
-        Path target = Path.of(targetPath);
+    private void writeAtomic(Path target, Object value) throws IOException {
         Path dir = target.getParent();
         if (dir != null) Files.createDirectories(dir);
-        Path tmp = Path.of(targetPath + ".tmp");
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         mapper.writeValue(tmp.toFile(), value);
         try {
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);

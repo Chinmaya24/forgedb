@@ -10,16 +10,14 @@ import java.util.*;
 
 public class StorageEngine {
 
-    private static final String DATA_DIR = "data/";
     private static final String TYPES_FILE = "schema_types.json";
     private static final ObjectMapper mapper = new ObjectMapper();
 
     public static void save(Map<String, List<String>> schemas,
                             Map<String, List<List<String>>> tables) {
         try {
-            new File(DATA_DIR).mkdirs();
-            writeAtomic(DATA_DIR + "schemas.json", schemas);
-            writeAtomic(DATA_DIR + "tables.json", tables);
+            writeAtomic(DatabasePaths.resolve("schemas.json"), schemas);
+            writeAtomic(DatabasePaths.resolve("tables.json"), tables);
         } catch (IOException e) {
             System.out.println("Error saving data: " + e.getMessage());
         }
@@ -27,18 +25,16 @@ public class StorageEngine {
 
     public static void saveTypes(Map<String, List<String>> schemaTypes) {
         try {
-            new File(DATA_DIR).mkdirs();
-            writeAtomic(DATA_DIR + TYPES_FILE, schemaTypes);
+            writeAtomic(DatabasePaths.resolve(TYPES_FILE), schemaTypes);
         } catch (IOException e) {
             System.out.println("Error saving schema types: " + e.getMessage());
         }
     }
 
-    private static void writeAtomic(String targetPath, Object value) throws IOException {
-        Path target = Path.of(targetPath);
+    private static void writeAtomic(Path target, Object value) throws IOException {
         Path dir = target.getParent();
         if (dir != null) Files.createDirectories(dir);
-        Path tmp = Path.of(targetPath + ".tmp");
+        Path tmp = target.resolveSibling(target.getFileName() + ".tmp");
         mapper.writeValue(tmp.toFile(), value);
         try {
             Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
@@ -50,8 +46,8 @@ public class StorageEngine {
     public static void load(Map<String, List<String>> schemas,
                             Map<String, List<List<String>>> tables) {
         try {
-            File schemaFile = new File(DATA_DIR + "schemas.json");
-            File tableFile  = new File(DATA_DIR + "tables.json");
+            File schemaFile = DatabasePaths.resolve("schemas.json").toFile();
+            File tableFile  = DatabasePaths.resolve("tables.json").toFile();
 
             if (schemaFile.exists()) {
                 Map<String, List<String>> loadedSchemas = mapper.readValue(
@@ -78,7 +74,7 @@ public class StorageEngine {
 
     public static void loadTypes(Map<String, List<String>> schemaTypes) {
         try {
-            File typeFile = new File(DATA_DIR + TYPES_FILE);
+            File typeFile = DatabasePaths.resolve(TYPES_FILE).toFile();
             if (!typeFile.exists()) return;
             Map<String, List<String>> loadedTypes = mapper.readValue(
                 typeFile,
