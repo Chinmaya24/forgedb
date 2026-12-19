@@ -112,13 +112,18 @@ public class QueryExecutor {
     // Match all WHERE conditions respecting AND/OR
     private boolean matchesWhere(List<String> row, List<String> columns, List<String> types, Query q) {
         if (q.whereColumns.isEmpty()) return true;
-        boolean result = matchCondition(row, columns, types, q.whereColumns.get(0), q.whereOps.get(0), q.whereValues.get(0));
+        boolean result = false;
+        boolean andGroup = matchCondition(row, columns, types, q.whereColumns.get(0), q.whereOps.get(0), q.whereValues.get(0));
         for (int i = 0; i < q.whereConnectors.size(); i++) {
             boolean next = matchCondition(row, columns, types, q.whereColumns.get(i + 1), q.whereOps.get(i + 1), q.whereValues.get(i + 1));
-            if (q.whereConnectors.get(i).equalsIgnoreCase("AND")) result = result && next;
-            else result = result || next;
+            if (q.whereConnectors.get(i).equalsIgnoreCase("AND")) {
+                andGroup = andGroup && next;
+            } else {
+                result = result || andGroup;
+                andGroup = next;
+            }
         }
-        return result;
+        return result || andGroup;
     }
 
     private static List<String> defaultTypesFor(List<String> columns) {
@@ -456,12 +461,12 @@ public class QueryExecutor {
                     q.whereColumns.get(0),
                     q.whereValues.get(0),
                     columns,
+                    types,
                     tables.get(q.tableName)
                 ));
             } else if (canUseIndex && q.whereColumns.get(0).equals(columns.get(0))) {
                 System.out.println("Using BTree primary key lookup");
-                List<String> found = btrees.get(q.tableName).search(q.whereValues.get(0));
-                rows = found != null ? new ArrayList<>(List.of(found)) : new ArrayList<>();
+                rows = new ArrayList<>(btrees.get(q.tableName).searchAll(q.whereValues.get(0)));
             } else {
                 rows = new ArrayList<>(btrees.get(q.tableName).getAllRows());
             }
@@ -665,7 +670,8 @@ public class QueryExecutor {
         sb.append(q.type).append("|").append(q.tableName);
         if (q.selectColumns != null) sb.append("|").append(q.selectColumns);
         if (q.whereColumns != null) {
-            sb.append("|").append(q.whereColumns).append("|").append(q.whereOps).append("|").append(q.whereValues);
+            sb.append("|").append(q.whereColumns).append("|").append(q.whereOps)
+                .append("|").append(q.whereValues).append("|").append(q.whereConnectors);
         }
         if (q.orderByColumn != null) sb.append("|").append(q.orderByColumn).append("|").append(q.orderByDirection);
         sb.append("|").append(q.limit).append("|").append(q.offset);

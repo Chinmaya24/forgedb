@@ -327,6 +327,7 @@ public class SQLParser {
                peek().type != TokenType.ORDER &&
                peek().type != TokenType.LIMIT &&
                peek().type != TokenType.OFFSET &&
+               peek().type != TokenType.SEMICOLON &&
                peek().type != TokenType.EOF) {
             sb.append(next().value);
         }

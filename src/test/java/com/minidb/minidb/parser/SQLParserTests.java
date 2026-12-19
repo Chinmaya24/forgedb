@@ -43,6 +43,15 @@ class SQLParserTests {
     }
 
     @Test
+    void excludesTrailingSemicolonFromWhereValues() {
+        Query numeric = parser.parse("SELECT * FROM users WHERE id = 2;");
+        Query string = parser.parse("SELECT * FROM users WHERE name = 'Bob';");
+
+        assertEquals("2", numeric.whereValues.get(0));
+        assertEquals("Bob", string.whereValues.get(0));
+    }
+
+    @Test
     void defaultsCreateColumnTypesWhenMissing() {
         Query q = parser.parse("CREATE TABLE users (id, name)");
         assertEquals("CREATE", q.type);

@@ -72,17 +72,34 @@ public class IndexManager {
     }
 
     // Return all matching rows for duplicate-key cases.
-    public List<List<String>> searchAllIndex(String tableName, String columnName, String value, List<String> columns, List<List<String>> rows) {
+    public List<List<String>> searchAllIndex(String tableName, String columnName, String value,
+                                             List<String> columns, List<String> types,
+                                             List<List<String>> rows) {
         if (!hasIndex(tableName, columnName)) return Collections.emptyList();
         int colIdx = columns.indexOf(columnName);
         if (colIdx == -1) return Collections.emptyList();
+        String type = colIdx < types.size() ? types.get(colIdx) : "TEXT";
         List<List<String>> matches = new ArrayList<>();
         for (List<String> row : rows) {
-            if (colIdx < row.size() && row.get(colIdx).trim().equalsIgnoreCase(value.trim())) {
+            if (colIdx < row.size() && valuesEqual(row.get(colIdx), value, type)) {
                 matches.add(row);
             }
         }
         return matches;
+    }
+
+    private boolean valuesEqual(String left, String right, String type) {
+        String normalizedType = type.toUpperCase();
+        if (normalizedType.equals("INT") || normalizedType.equals("INTEGER") ||
+            normalizedType.equals("LONG") || normalizedType.equals("FLOAT") ||
+            normalizedType.equals("DOUBLE") || normalizedType.equals("DECIMAL")) {
+            try {
+                return Double.compare(Double.parseDouble(left.trim()), Double.parseDouble(right.trim())) == 0;
+            } catch (NumberFormatException e) {
+                return false;
+            }
+        }
+        return left.trim().equalsIgnoreCase(right.trim());
     }
 
     // Get all indexed columns for a table

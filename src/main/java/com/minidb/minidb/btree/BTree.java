@@ -107,10 +107,27 @@ public class BTree {
         return result;
     }
 
+    public List<List<String>> searchAll(String key) {
+        List<List<String>> result = new ArrayList<>();
+        searchAllNode(root, key, result);
+        return result;
+    }
+
+    private void searchAllNode(BTreeNode node, String key, List<List<String>> result) {
+        int i = 0;
+        while (i < node.keys.size() && compareKeys(key, node.keys.get(i)) > 0) i++;
+        if (!node.isLeaf) searchAllNode(node.children.get(i), key, result);
+        while (i < node.keys.size() && compareKeys(key, node.keys.get(i)) == 0) {
+            result.add(node.rows.get(i));
+            if (!node.isLeaf) searchAllNode(node.children.get(i + 1), key, result);
+            i++;
+        }
+    }
+
     private List<String> searchNode(BTreeNode node, String key) {
         int i = 0;
         while (i < node.keys.size() && compareKeys(key, node.keys.get(i)) > 0) i++;
-        if (i < node.keys.size() && key.equals(node.keys.get(i))) {
+        if (i < node.keys.size() && compareKeys(key, node.keys.get(i)) == 0) {
             return node.rows.get(i);
         }
         if (node.isLeaf) return null;
